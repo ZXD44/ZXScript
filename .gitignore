@@ -30,7 +30,7 @@ build/
 
 # User place projects (local backups, synced memory)
 # NOTE: keep this pattern CRLF-free - a stray \r made it match nothing.
-projects/*_(placeId_*
+projects/*placeId_*
 
 # Generated workspace data the bridge writes at runtime
 projects/*/backups/
