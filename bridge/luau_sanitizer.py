@@ -116,6 +116,12 @@ def check_and_repair_blocks(tokens: List[Tuple[str, str]]) -> Tuple[str, List[st
     open_funcs = len(re.findall(r'(?<![.\w])function(?![.\w])', code_text))
     open_dos = len(re.findall(r'(?<![.\w])do(?![.\w])', code_text))
     open_thens = len(re.findall(r'(?<![.\w])then(?![.\w])', code_text))
+    # `elseif ... then` opens no new block. Counting its `then` as an opener made
+    # every valid if/elseif chain look one `end` short, so the single-deficit
+    # auto-repair below appended a stray `end` and turned working code into a
+    # syntax error the model then had to debug.
+    open_elseifs = len(re.findall(r'(?<![.\w])elseif(?![.\w])', code_text))
+    open_thens = max(0, open_thens - open_elseifs)
     open_repeats = len(re.findall(r'(?<![.\w])repeat(?![.\w])', code_text))
 
     closers_end = len(re.findall(r'(?<![.\w])end(?![.\w])', code_text))

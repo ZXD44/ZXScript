@@ -2,8 +2,8 @@
 
 > **โปรเจกต์:** ZXScript - Autonomous Roblox Studio AI Agent Bridge  
 > **ผู้พัฒนา:** [ZXD44](https://github.com/ZXD44) (ZirconX)  
-> **วันที่บันทึก:** 1 พฤศจิกายน 2026 (00:03 น.)  
-> **เวอร์ชันปัจจุบัน:** `0.0.3` | **เป้าหมายเวอร์ชันถัดไป:** `0.0.4`  
+> **วันที่บันทึก:** 2 พฤศจิกายน 2026  
+> **เวอร์ชันปัจจุบัน:** `0.0.4` | **เป้าหมายเวอร์ชันถัดไป:** `0.0.5`  
 > **สถานะระบบปัจจุบัน:** ผ่านการตรวจสุขภาพ 13/13 รายการ (`PASS 100%`)
 
 ---
@@ -64,6 +64,14 @@
 
 ---
 
+### 📌 Step 7: งานเก็บกวาดที่ยังค้าง (Housekeeping)
+* ✅ **ลบ provider ที่ไม่ได้ใช้:** ไม่เหลือ provider กำพร้าแล้ว — `test-manifest.js` จะฟ้องทันทีถ้ามีไฟล์ใน `core/` หรือ `providers/` ที่ manifest ไม่โหลด
+* ✅ **แคชผล `netstat` / `tasklist`:** `studio_watcher._cached` แคช probe 2 วิ และ `kill_studio_processes()` ล้าง cache ให้เห็นผลทันที
+* ✅ **เทสต์ manifest integrity ระดับทั้งไฟล์:** `zxscript-extension/tests/test-manifest.js` ตรวจไฟล์ที่มีจริง, orphan, host_permissions, `PROVIDER_URLS`, ไอคอน และ version SSOT (รันใน CI แล้ว)
+* ⏳ **ปุ่ม "บังคับปิด Studio ทั้งหมด" ใน UI:** CHANGELOG 0.0.4 ระบุว่ามีใน action bar / menu / popup แต่โค้ดจริงมีแค่ message `kill_all` — ตอนนี้ `kill_all` เข้าถึงได้ทาง API (`stopLoop({ killAll: true })`) เท่านั้น ต้องตัดสินใจว่าจะเพิ่มปุ่มยืนยัน หรือแก้เอกสารให้ตรง
+
+---
+
 ## 🚀 3. คำสั่งลัดสำหรับเริ่มต้นทำงานต่อในวันพรุ่งนี้ (Quick Start Commands)
 
 เมื่อเปิดคอมพิวเตอร์และพร้อมลุยงานต่อ ให้รันคำสั่งเหล่านี้เพื่อตรวจสอบความพร้อม:
@@ -78,7 +86,13 @@
 # 3. รัน Unit Tests เพื่อยืนยันว่าทุกระบบทำงานปกติ
 python bridge/tests/test_luau_sanitizer.py
 python bridge/tests/test_script_backup.py
+node zxscript-extension/tests/test-provider-contract.js
+node zxscript-extension/tests/test-lifecycle.js
+node zxscript-extension/tests/test-agent-loop.js
 node zxscript-extension/tests/test-action-flow.js
+node zxscript-extension/tests/test-chatgpt.js
+node zxscript-extension/tests/test-claude.js
+node zxscript-extension/tests/test-parser.js
 ```
 
 ---

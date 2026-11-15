@@ -4,15 +4,74 @@ bridge/bridge_server.py - WebSocket server communication loop and MCP server sup
 """
 import asyncio
 import json
+import os
+import secrets
 import time
+from urllib.parse import parse_qs, urlparse
+
 import websockets
 
 from bridge.constants import PORT, STUDIO_MCP_PORT, log
 from bridge.config_manager import config_add_server, config_remove_server, restart_self
-from bridge.studio_watcher import probe_studio, roblox_studio_app_running, port_owner
+from bridge.studio_watcher import (
+    kill_studio_processes,
+    port_owner,
+    probe_studio,
+    roblox_studio_app_running,
+)
 from bridge.tool_dispatcher import run_tool_task, force_sync_memory_from_studio
 
 clients = set()
+
+# ── Socket authentication ──────────────────────────────────────────────────
+# A WebSocket has no CORS: ANY page on the internet can dial ws://127.0.0.1:17613
+# from the user's browser, and the old server accepted it, so a malicious page
+# could run execute_luau or kill Studio. The bridge now writes a per-start token
+# and the extension (background service worker) fetches it through the native
+# host, which a web page cannot reach.
+AUTH_TOKEN = None
+
+
+def set_auth_token(token):
+    global AUTH_TOKEN
+    AUTH_TOKEN = token or None
+
+
+def new_auth_token(path):
+    """Generate this run's token, persist it for the native host, return it."""
+    token = secrets.token_hex(16)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(token)
+    except Exception as e:
+        log(f"could not write bridge token file: {e}", "yl")
+    set_auth_token(token)
+    return token
+
+
+def token_from_path(path):
+    return (parse_qs(urlparse(path or "").query).get("token") or [""])[0]
+
+
+def _connection_path(ws):
+    req = getattr(ws, "request", None)
+    path = getattr(req, "path", None) if req is not None else None
+    if not path:
+        path = getattr(ws, "path", "") or ""
+    return path
+
+
+def is_authorized(ws, expected=None):
+    """True when the handshake carries this run's token.
+
+    `expected=None` reads the live AUTH_TOKEN; no token configured (unit tests,
+    an older embedded start) keeps the server usable.
+    """
+    want = AUTH_TOKEN if expected is None else expected
+    if not want:
+        return True
+    return token_from_path(_connection_path(ws)) == want
 
 
 async def broadcast_status(mgr) -> None:
@@ -44,6 +103,15 @@ async def broadcast_status(mgr) -> None:
 async def handler(ws, mgr):
     """WebSocket connection handler for browser extension."""
     peer = getattr(ws, "remote_address", ("?",))[0]
+    if not is_authorized(ws):
+        # Reject before touching any state: an unauthenticated client must not
+        # even see the status snapshot or the tool catalogue.
+        log(f"connection rejected: missing/invalid bridge token ({peer})", "yl")
+        try:
+            await ws.close(code=4001, reason="unauthorized")
+        except Exception:
+            pass
+        return
     clients.add(ws)
     log(f"extension connected ({peer}) [{len(clients)} client(s)]", "gr")
     try:
@@ -161,27 +229,8 @@ async def handler(ws, mgr):
                 }))
 
             elif mtype in ("kill_all", "kill_studio"):
-                def _do_kill():
-                    import subprocess
-                    killed = []
-                    for pat in ("RobloxStudio*", "StudioMCP*", "Bloxstrap*", "RobloxCrashHandler*"):
-                        res = subprocess.run(f"taskkill /F /T /IM {pat}", shell=True, capture_output=True)
-                        if res.returncode == 0:
-                            killed.append(pat)
-                    ps_cmd = (
-                        'powershell -NoProfile -Command "'
-                        'Get-Process | Where-Object { '
-                        '$_.ProcessName -like '*Roblox*' -or '
-                        '$_.ProcessName -like '*Bloxstrap*' -or '
-                        '$_.ProcessName -like '*StudioMCP*' '
-                        '} | Stop-Process -Force -ErrorAction SilentlyContinue"'
-                    )
-                    try:
-                        subprocess.run(ps_cmd, shell=True, capture_output=True)
-                    except Exception:
-                        pass
-                    return killed
-                killed_list = await asyncio.to_thread(_do_kill)
+                # Single implementation shared with the native host.
+                killed_list = await asyncio.to_thread(kill_studio_processes)
                 log(f"kill_all executed: {killed_list}", "yl")
                 await ws.send(json.dumps({
                     "type": "kill_result",

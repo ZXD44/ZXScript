@@ -83,13 +83,28 @@ def test_execute_luau_source_extraction():
     print("PASS: execute_luau embedded source extraction")
 
 
+def test_same_second_snapshots_do_not_overwrite():
+    # The backup name is {script}_{YYYYmmdd_HHMMSS}: three edits of one script in
+    # the same second used to leave exactly ONE file on disk.
+    cleanup_test_dir()
+    paths = []
+    for i in range(3):
+        code = f"local part = Instance.new('Part')\npart.Name = 'Part{i}'"
+        p = save_script_snapshot(TEST_PLACE, "Rapid", code, trigger="test")
+        assert p is not None and os.path.isfile(p), "Every distinct snapshot must be written"
+        paths.append(p)
+    assert len(set(paths)) == 3, f"Paths collided: {paths}"
+    print("PASS: same-second snapshots never overwrite each other")
+
+
 def main():
     print("=== Running Script Backup Tests ===")
     try:
         test_basic_snapshot_and_dedup()
         test_multi_edit_backup()
         test_execute_luau_source_extraction()
-        print("ALL 3 SCRIPT BACKUP TESTS PASSED 100%!")
+        test_same_second_snapshots_do_not_overwrite()
+        print("ALL 4 SCRIPT BACKUP TESTS PASSED 100%!")
     finally:
         cleanup_test_dir()
 

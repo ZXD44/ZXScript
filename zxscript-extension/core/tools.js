@@ -190,9 +190,12 @@
     }
 
     const timeout = name === "execute_luau" ? 20000 : 120000;
-    const hardCap = new Promise((res) =>
-      setTimeout(() => res({ ok: false, kind: "timeout", error: "worker timeout" }), timeout + 30000)
-    );
+    // The cap must be cleared when the tool settles, otherwise every call left a
+    // 2.5-minute timer (and its closure) alive in the tab.
+    let hardCapTimer = null;
+    const hardCap = new Promise((res) => {
+      hardCapTimer = setTimeout(() => res({ ok: false, kind: "timeout", error: "worker timeout" }), timeout + 30000);
+    });
 
     let stopTimer;
     let toolSettleResolve;
@@ -207,6 +210,7 @@
 
     let r = await Promise.race([bg({ type: "call_tool", name, arguments: args, timeout }), hardCap, stopWatch, settlePromise]);
     clearInterval(stopTimer);
+    clearTimeout(hardCapTimer);
     A.toolSettle = null;
 
     if (r && r.kind === "stopped") return "(stopped by user)";

@@ -97,7 +97,10 @@
         A.stop = true;
         A.stopAt = Date.now();
         A.stopStreamLen = P.streamLen ? P.streamLen() : 0;
-        if (A.running && !A.stopping && ui.markStopping) ui.markStopping();
+        // A.stopping was just set to true above, so the old `!A.stopping`
+        // guard made this branch unreachable - the stop button never showed
+        // its "กำลังหยุด…" state.
+        if (A.running && ui.markStopping) ui.markStopping();
         diag("native.stopClicked");
       },
       onNativeContinue: () => {

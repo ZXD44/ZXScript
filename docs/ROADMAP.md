@@ -38,6 +38,9 @@
 - **เมนูควบคุมโฉมใหม่กะทัดรัดขึ้น 40% (Compact Menu):** ลดขนาดหน้าต่างเมนูเหลือ 290px จัดวางปุ่มเลือกโมเดล AI ใช้งานง่าย พร้อมพับเก็บเทอร์มินัล MCP
 - **จัดตำแหน่งกึ่งกลาง Action Bar สมบูรณ์แบบ:** แก้ไขปัญหาการแสดงผลหลุดตำแหน่งด้วย CSS Viewport Centering ทำงานนิ่งทุกความละเอียดหน้าจอ
 - **ปรับภาษาไทยให้เป็นธรรมชาติและสละสลวย:** เรียบเรียงข้อความภาษาไทยในทุกหน้าต่างให้อ่านเข้าใจง่าย เป็นมิตร และตัดอิโมจิส่วนเกินออกทั้งหมด
+- **สถานะเปิด/ปิดจุดเดียว (Bridge State Consolidation):** ย้ายกฎ "Studio พร้อมไหม" ทั้ง 5 phase ไปไว้ที่ `core/bridge-state.js` — popup, แถบในหน้าแชต, เมนู และ modal ใช้ตัวเดียวกันหมด พร้อม `stopRequested` ที่รอดการรีสตาร์ต service worker
+- **เปิด-ปิด Studio ให้ถูกคน:** `start` เปิด Studio ให้เสมอแม้ bridge จะรันอยู่แล้ว, `stop` ปิด Studio เฉพาะที่ระบบเปิดเอง (ผ่าน marker), `restart` ไม่ปิด Studio
+- **แก้ชุดทดสอบและ CI:** เพิ่ม `test-lifecycle`, `test-agent-loop`, `test-provider-contract` และแก้ path ใน CI เป็น `zxscript-extension/tests/` (รวมถึงให้ `test-action-flow` อ่านลำดับสคริปต์จาก `manifest.json` จริง)
 
 ---
 
@@ -66,6 +69,7 @@
 |---|---|---|
 | **v0.0.1** | ปล่อยแล้ว | Core Bridge, Bloxstrap Auto-Discovery, Ctrl+Z Undo, Game Tree Pruning, Modern Luau, Audio Chime |
 | **v0.0.2** | ปล่อยแล้ว | รองรับ 9 แพลตฟอร์ม AI, Dynamic Island Morph Bar, ระบบแจ้งเตือน Error อัจฉริยะ, ChatGPT Auto-Recovery |
-| **v0.0.3** | **ปล่อยแล้ว (ปัจจุบัน)** | Clean Architecture (< 500 บรรทัด), Headless Bridge, Luau Sanitizer, Auto-Backup, Health Doctor, SSOT Versioning |
-| **v0.0.4** | ตามแผน | Place Name Badge & Switch Warning, Atomic Turn Undo (1 Prompt = 1 Ctrl+Z), Smart Output Compactor, Auto-Updater |
+| **v0.0.3** | ปล่อยแล้ว | Clean Architecture (< 500 บรรทัด), Headless Bridge, Luau Sanitizer, Auto-Backup, Health Doctor, SSOT Versioning |
+| **v0.0.4** | **ปล่อยแล้ว (ปัจจุบัน)** | Discord Cyber Dragon UI, Compact Menu 290px, สถานะเปิด/ปิดจุดเดียว, Start เปิด Studio / Stop ปิดเฉพาะที่ตัวเองเปิด, Provider contract test |
+| **v0.0.5** | ตามแผน | Place Name Badge & Switch Warning, Atomic Turn Undo (1 Prompt = 1 Ctrl+Z), Smart Output Compactor, Auto-Updater |
 | **v0.1.0** | ตามแผน | ระบบสร้างโครงสร้างเกมสำเร็จรูป (Simulator, Obby, RPG) ในคลิกเดียว, คลังภาพถ่ายหน้าจอ |

@@ -25,6 +25,9 @@ document.getElementById("ver").textContent = `v${chrome.runtime.getManifest().ve
 
 let toolsList = [...DEFAULT_TOOLS];
 
+// Single source of truth for the bridge on/off state (core/bridge-state.js).
+const BS = window.ZS.bridgeState;
+
 function showToast(text, isError = false) {
   const el = document.getElementById("toast-msg");
   el.textContent = text;
@@ -45,39 +48,46 @@ function render(s) {
   const runBtn = document.getElementById("btn-run-bridge");
   const onlineActions = document.getElementById("online-actions");
 
-  const bridgeConnected = !!(s && s.connected);
-  const totalTools = (s && s.tools) || 0;
-  const studioReady = bridgeConnected && (s.studio === true || totalTools > 0);
-  const studioProcRunning = !!(s && s.studioProc);
+  // Same derived view as the action bar and the menu.
+  const d = BS.derive(s);
 
-  dot.className = "dot " + (bridgeConnected ? (studioReady ? "on" : "warn") : "");
+  dot.className = "dot " + (d.online ? (d.ready ? "on" : "warn") : "");
+  dot.title = d.ready ? `พร้อมใช้งาน ${d.tools} คำสั่ง` : `${d.title} · ${d.sub}`;
 
-  if (!bridgeConnected) {
+  if (d.phase === BS.PHASE.STOPPED) {
+    state.textContent = "ปิดใช้งานอยู่ (กดเปิดการเชื่อมต่อเพื่อใช้งาน)";
+    valBridge.textContent = "ปิดอยู่";
+    valBridge.style.color = "#71717a";
+    valStudio.textContent = "—";
+    valStudio.style.color = "#71717a";
+    valTools.textContent = "0 รายการ";
+  } else if (!d.online) {
     state.textContent = "ออฟไลน์ (ยังไม่ได้เชื่อมต่อ Bridge)";
     valBridge.textContent = "ออฟไลน์";
     valBridge.style.color = "#71717a";
     valStudio.textContent = "รอเชื่อมต่อ Bridge";
     valStudio.style.color = "#71717a";
     valTools.textContent = "0 รายการ";
-  } else if (!studioReady) {
-    state.innerHTML = studioProcRunning
+  } else if (!d.ready) {
+    const place = d.phase === BS.PHASE.WAITING_PLACE;
+    state.innerHTML = place
       ? `Bridge ออนไลน์ — รอเปิดแมพใน Studio${DOTS}`
       : `Bridge ออนไลน์ — ยังไม่ได้เปิด Roblox Studio${DOTS}`;
     valBridge.textContent = "ออนไลน์ (127.0.0.1:17613)";
     valBridge.style.color = "#10b981";
-    valStudio.textContent = studioProcRunning ? "รอเปิด Place ใน Studio" : "ยังไม่เปิด Studio";
+    valStudio.textContent = place ? "รอเปิด Place ใน Studio" : "ยังไม่เปิด Studio";
     valStudio.style.color = "#f59e0b";
-    valTools.textContent = totalTools > 0 ? `${totalTools} รายการ` : "0 รายการ (รอ Studio)";
+    valTools.textContent = d.tools > 0 ? `${d.tools} รายการ` : "0 รายการ (รอ Studio)";
   } else {
-    state.textContent = `เชื่อมต่อสำเร็จ — Roblox Studio พร้อมทำงาน (${totalTools} คำสั่ง)`;
+    state.textContent = `เชื่อมต่อสำเร็จ — Roblox Studio พร้อมทำงาน (${d.tools} คำสั่ง)`;
     valBridge.textContent = "ออนไลน์ (127.0.0.1:17613)";
     valBridge.style.color = "#10b981";
     valStudio.textContent = "พร้อมทำงาน";
     valStudio.style.color = "#10b981";
-    valTools.textContent = `${totalTools} รายการ`;
+    valTools.textContent = `${d.tools} รายการ`;
   }
 
-  if (bridgeConnected) {
+  if (d.online) {
     runBtn.style.display = "none";
     onlineActions.style.display = "flex";
   } else {
@@ -167,36 +177,26 @@ function showPopupModal() {
       modalLogTimer = null;
     }
 
-    // Inspect live state immediately upon open
-    try {
-      chrome.runtime.sendMessage({ type: "status" }, (st) => {
-        if (st && st.connected) {
-          const hasTools = st.tools && st.tools > 0;
-          const studioReady = st.studio === true || hasTools;
-          if (studioReady) {
-            updateModalProgress(100, `เชื่อมต่อสำเร็จ (${st.tools || 0} คำสั่งพร้อมใช้งาน)`, "ok", {
-              bridge: "done",
-              studio: "done",
-              tools: "done",
-            });
-            if (modalStartBtn) modalStartBtn.textContent = "เชื่อมต่อแล้ว (100%)";
-          } else {
-            updateModalProgress(75, st.studioProc ? "Bridge ออนไลน์ · รอเปิดแมพใน Studio" : "Bridge ออนไลน์ · รอเปิด Studio", "warn", {
-              bridge: "done",
-              studio: st.studioProc ? "done" : "active",
-              tools: "",
-            });
-            if (modalStartBtn) modalStartBtn.textContent = "Bridge พร้อม (รอเปิด Studio)";
-          }
-        } else {
-          updateModalProgress(0, "พร้อมเชื่อมต่อ (พอร์ต 17613)", "", {
-            bridge: "",
-            studio: "",
-            tools: "",
-          });
-        }
-      });
-    } catch {}
+    // Inspect live state immediately upon open (single rule: bridge-state).
+    BS.readStatus().then((d) => {
+      if (!d) return;
+      if (d.ready) {
+        updateModalProgress(100, `เชื่อมต่อสำเร็จ (${d.tools} คำสั่งพร้อมใช้งาน)`, "ok", { bridge: "done", studio: "done", tools: "done" });
+        if (modalStartBtn) modalStartBtn.textContent = "เชื่อมต่อแล้ว (100%)";
+      } else if (d.online) {
+        const place = d.phase === BS.PHASE.WAITING_PLACE;
+        updateModalProgress(75, place ? "Bridge ออนไลน์ · รอเปิดแมพใน Studio" : "Bridge ออนไลน์ · รอเปิด Studio", "warn", {
+          bridge: "done",
+          studio: place ? "done" : "active",
+          tools: "",
+        });
+        if (modalStartBtn) modalStartBtn.textContent = "Bridge พร้อม (รอเปิด Studio)";
+      } else if (d.stopped) {
+        updateModalProgress(0, "ปิดการเชื่อมต่ออยู่ · กดเปิดการเชื่อมต่อเพื่อใช้งาน", "warn", { bridge: "", studio: "", tools: "" });
+      } else {
+        updateModalProgress(0, "พร้อมเชื่อมต่อ (พอร์ต 17613)", "", { bridge: "", studio: "", tools: "" });
+      }
+    }).catch(() => {});
   }
 }
 
@@ -239,146 +239,137 @@ if (popupModal) {
   });
 }
 
+// One polling implementation shared with the in-page connect modal.
 function startBridgePolling(onDone) {
+  if (modalLogTimer) {
+    clearInterval(modalLogTimer);
+    modalLogTimer = null;
+  }
   let polls = 0;
   const maxPolls = 25;
-  if (modalLogTimer) clearInterval(modalLogTimer);
 
-  modalLogTimer = setInterval(() => {
-    if (isModalCancelled) {
-      clearInterval(modalLogTimer);
-      modalLogTimer = null;
-      return;
-    }
-    polls++;
-    chrome.runtime.sendMessage({ type: "status" }, (s) => {
-      if (isModalCancelled) return;
-      if (!s || !s.connected) {
+  BS.waitForReady({
+    every: 1000,
+    timeoutMs: maxPolls * 1000,
+    isCancelled: () => isModalCancelled,
+    onProgress: (d) => {
+      polls++;
+      if (!d.online) {
         const pct = Math.min(15 + Math.round((polls / maxPolls) * 35), 50);
         updateModalProgress(pct, `กำลังรอพอร์ต 17613 ตอบสนอง... (${polls}/${maxPolls})`, "", {
           bridge: "active",
           studio: "",
           tools: "",
         });
-      } else {
-        const hasTools = s.tools && s.tools > 0;
-        const studioReady = s.studio === true || hasTools;
-
-        if (studioReady) {
-          // REAL 100% verified!
-          clearInterval(modalLogTimer);
-          modalLogTimer = null;
-          const count = s.tools || 0;
-          updateModalProgress(100, `เชื่อมต่อ Studio สำเร็จ (${count} คำสั่งพร้อมใช้งาน)`, "ok", {
-            bridge: "done",
-            studio: "done",
-            tools: "done",
-          });
-          addModalLog(`✓ เชื่อมต่อ Roblox Studio สำเร็จ (${count} คำสั่งพร้อมใช้งาน)`, "log-ok");
-          if (modalStartBtn) {
-            modalStartBtn.disabled = false;
-            modalStartBtn.textContent = "เชื่อมต่อแล้ว";
-          }
-          showToast("เชื่อมต่อเรียบร้อยแล้ว");
-          setTimeout(() => {
-            hidePopupModal();
-            refresh();
-            if (onDone) onDone();
-          }, 1100);
-          return;
-        } else {
-          updateModalProgress(75, s.studioProc ? "Bridge ออนไลน์แล้ว · รอเปิดแมพใน Studio" : "Bridge ออนไลน์แล้ว · รอเปิด Roblox Studio", "warn", {
-            bridge: "done",
-            studio: s.studioProc ? "done" : "active",
-            tools: "",
-          });
-          if (polls === 1 || polls % 4 === 0) {
-            addModalLog("✓ Bridge ออนไลน์แล้ว (127.0.0.1:17613)", "log-ok");
-            if (s.studioProc) {
-              addModalLog("• ตรวจพบโปรเซส Studio แต่ยังไม่พบแมพที่เปิด (กรุณาเปิด Place)", "log-info");
-            } else {
-              addModalLog("• กำลังรอเปิดโปรแกรม Roblox Studio...", "log-info");
-            }
-          }
-          if (polls >= 10 && modalStartBtn) {
-            modalStartBtn.disabled = false;
-            modalStartBtn.textContent = "Bridge พร้อม (รอเปิด Studio)";
-          }
-        }
+        return;
       }
-    });
-
-    if (polls >= maxPolls) {
-      clearInterval(modalLogTimer);
-      modalLogTimer = null;
-      chrome.runtime.sendMessage({ type: "status" }, (s) => {
-        if (!s || !s.connected) {
-          updateModalProgress(0, "คุณต้องเปิด start.bat ก่อนสิ (ไม่พบเซิร์ฟเวอร์)", "err", {
-            bridge: "err",
-            studio: "",
-            tools: "",
-          });
-          addModalLog("✕ คุณต้องเปิด start.bat ก่อนสิ! ยังไม่มีเซิร์ฟเวอร์ที่ 127.0.0.1:17613", "log-err");
-          addModalLog("• ดับเบิลคลิกเปิดไฟล์ start.bat ในโฟลเดอร์โปรเจกต์ หรือกด 'เปิดการเชื่อมต่อ'", "log-info");
-          if (modalStartBtn) {
-            modalStartBtn.disabled = false;
-            modalStartBtn.textContent = "ลองอีกครั้ง";
-          }
-        } else if (modalStartBtn) {
-          modalStartBtn.disabled = false;
-          modalStartBtn.textContent = "Bridge พร้อม (รอเปิด Studio)";
-        }
+      const place = d.phase === BS.PHASE.WAITING_PLACE;
+      updateModalProgress(75, place ? "Bridge ออนไลน์แล้ว · รอเปิดแมพใน Studio" : "Bridge ออนไลน์แล้ว · รอเปิด Roblox Studio", "warn", {
+        bridge: "done",
+        studio: place ? "done" : "active",
+        tools: "",
       });
+      if (polls === 1 || polls % 4 === 0) {
+        addModalLog("✓ Bridge ออนไลน์แล้ว (127.0.0.1:17613)", "log-ok");
+        addModalLog(place
+          ? "• ตรวจพบโปรเซส Studio แต่ยังไม่พบแมพที่เปิด (กรุณาเปิด Place)"
+          : "• กำลังรอเปิดโปรแกรม Roblox Studio...", "log-info");
+      }
+      if (polls >= 10 && modalStartBtn) {
+        modalStartBtn.disabled = false;
+        modalStartBtn.textContent = "Bridge พร้อม (รอเปิด Studio)";
+      }
+    },
+  }).then((res) => {
+    if (isModalCancelled) return;
+    if (res && res.cancelled) return;
+    if (res && res.ready) {
+      const count = (res.derived && res.derived.tools) || 0;
+      updateModalProgress(100, `เชื่อมต่อ Studio สำเร็จ (${count} คำสั่งพร้อมใช้งาน)`, "ok", {
+        bridge: "done",
+        studio: "done",
+        tools: "done",
+      });
+      addModalLog(`✓ เชื่อมต่อ Roblox Studio สำเร็จ (${count} คำสั่งพร้อมใช้งาน)`, "log-ok");
+      if (modalStartBtn) {
+        modalStartBtn.disabled = false;
+        modalStartBtn.textContent = "เชื่อมต่อแล้ว";
+      }
+      showToast("เชื่อมต่อเรียบร้อยแล้ว");
+      setTimeout(() => {
+        hidePopupModal();
+        refresh();
+        if (onDone) onDone();
+      }, 1100);
+      return;
     }
-  }, 1000);
+    const d = (res && res.derived) || {};
+    if (!d.online) {
+      if (d.stopped) {
+        updateModalProgress(0, "ปิดการเชื่อมต่ออยู่ · กดเปิดการเชื่อมต่อเพื่อใช้งาน", "err", { bridge: "err", studio: "", tools: "" });
+        addModalLog("• ระบบถูกปิดอยู่ กด 'เปิดการเชื่อมต่อ' เพื่อเริ่มใหม่", "log-info");
+      } else {
+        updateModalProgress(0, "คุณต้องเปิด start.bat ก่อนสิ (ไม่พบเซิร์ฟเวอร์)", "err", {
+          bridge: "err",
+          studio: "",
+          tools: "",
+        });
+        addModalLog("✕ ยังไม่มีเซิร์ฟเวอร์ที่ 127.0.0.1:17613", "log-err");
+        addModalLog("• ดับเบิลคลิกเปิดไฟล์ start.bat ในโฟลเดอร์โปรเจกต์ หรือกด 'เปิดการเชื่อมต่อ'", "log-info");
+      }
+      if (modalStartBtn) {
+        modalStartBtn.disabled = false;
+        modalStartBtn.textContent = "ลองอีกครั้ง";
+      }
+      return;
+    }
+    if (modalStartBtn) {
+      modalStartBtn.disabled = false;
+      modalStartBtn.textContent = "Bridge พร้อม (รอเปิด Studio)";
+    }
+  });
 }
 
 if (modalStartBtn) {
-  modalStartBtn.addEventListener("click", () => {
+  modalStartBtn.addEventListener("click", async () => {
     isModalCancelled = false;
     modalStartBtn.disabled = true;
     modalStartBtn.textContent = "กำลังตรวจสอบ...";
 
-    // 1. Check if already connected
-    chrome.runtime.sendMessage({ type: "status" }, (st) => {
-      if (st && st.connected) {
-        const hasTools = st.tools && st.tools > 0;
-        if (st.studio === true || hasTools) {
-          updateModalProgress(100, `เชื่อมต่ออยู่แล้ว (${st.tools || 0} คำสั่งพร้อมใช้งาน)`, "ok", {
-            bridge: "done",
-            studio: "done",
-            tools: "done",
-          });
-          addModalLog(`✓ ระบบเชื่อมต่อและ Roblox Studio พร้อมใช้งานอยู่แล้ว (${st.tools || 0} คำสั่ง)`, "log-ok");
-          modalStartBtn.disabled = false;
-          modalStartBtn.textContent = "เชื่อมต่อแล้ว";
-          setTimeout(() => { hidePopupModal(); refresh(); }, 800);
-          return;
-        }
-      }
-
-      updateModalProgress(15, "กำลังเริ่มระบบเชื่อมต่อ (Headless)...", "", { bridge: "active" });
-      addModalLog("กำลังส่งคำสั่งเชื่อมต่อในเบื้องหลัง...", "log-info");
-      chrome.runtime.sendMessage({ type: "native_start" }, (resp) => {
-        if (resp && resp.ok) {
-          addModalLog("ระบบเชื่อมต่อเริ่มทำงานแล้ว (PID: " + (resp.pid || "Headless") + ")", "log-ok");
-          startBridgePolling();
-        } else {
-          const err = (resp && resp.error) || "Native host did not respond";
-          addModalLog("Host: " + err, "log-err");
-          // Fallback to Protocol Handler immediately
-          addModalLog("กำลังสลับไปเปิดผ่าน Windows Protocol (zxscript://)...", "log-info");
-          const link = document.createElement("a");
-          link.href = "zxscript://start";
-          link.style.display = "none";
-          document.body.appendChild(link);
-          link.click();
-          setTimeout(() => link.remove(), 1000);
-          addModalLog("หากเบราว์เซอร์แจ้งเตือน ให้กดยืนยันเพื่อเริ่มการเชื่อมต่อ", "log-ok");
-          startBridgePolling();
-        }
+    const now = await BS.readStatus();
+    if (isModalCancelled) return;
+    if (now.ready) {
+      updateModalProgress(100, `เชื่อมต่ออยู่แล้ว (${now.tools} คำสั่งพร้อมใช้งาน)`, "ok", {
+        bridge: "done",
+        studio: "done",
+        tools: "done",
       });
-    });
+      addModalLog(`✓ ระบบเชื่อมต่อและ Roblox Studio พร้อมใช้งานอยู่แล้ว (${now.tools} คำสั่ง)`, "log-ok");
+      modalStartBtn.disabled = false;
+      modalStartBtn.textContent = "เชื่อมต่อแล้ว";
+      setTimeout(() => { hidePopupModal(); refresh(); }, 800);
+      return;
+    }
+
+    updateModalProgress(15, "กำลังเริ่มระบบเชื่อมต่อ (Headless)...", "", { bridge: "active" });
+    addModalLog("กำลังส่งคำสั่งเชื่อมต่อในเบื้องหลัง...", "log-info");
+    const resp = await BS.start();
+    if (isModalCancelled) return;
+    if (resp.ok) {
+      addModalLog("ระบบเชื่อมต่อเริ่มทำงานแล้ว (PID: " + (resp.pid || "Headless") + ")", "log-ok");
+    } else {
+      addModalLog("Host: " + resp.error, "log-err");
+      // Fallback to Protocol Handler immediately
+      addModalLog("กำลังสลับไปเปิดผ่าน Windows Protocol (zxscript://)...", "log-info");
+      const link = document.createElement("a");
+      link.href = "zxscript://start";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => link.remove(), 1000);
+      addModalLog("หากเบราว์เซอร์แจ้งเตือน ให้กดยืนยันเพื่อเริ่มการเชื่อมต่อ", "log-ok");
+    }
+    startBridgePolling();
   });
 }
 
@@ -387,29 +378,39 @@ document.getElementById("btn-run-bridge").addEventListener("click", () => {
   showPopupModal();
 });
 
-document.getElementById("btn-stop-bridge").addEventListener("click", () => {
+document.getElementById("btn-stop-bridge").addEventListener("click", async () => {
   const btn = document.getElementById("btn-stop-bridge");
   const origHtml = btn.innerHTML;
   btn.innerHTML = `กำลังหยุด...`;
   btn.disabled = true;
-  chrome.runtime.sendMessage({ type: "kill_all", kill_bridge: true }, () => {
-    showToast("หยุดทำงาน และปิดโปรแกรมทั้งหมดแล้ว");
-    setTimeout(() => {
-      btn.innerHTML = origHtml;
-      btn.disabled = false;
-      refresh();
-    }, 500);
-  });
+  // Success rules live in bridge-state.stop(): a reply that still reports a
+  // running bridge is a failure, not a success.
+  const res = await BS.stop();
+  showToast(
+    res.ok
+      ? res.raw && res.raw.studio_closed
+        ? "หยุดทำงาน และปิด Studio ที่ระบบเปิดให้แล้ว"
+        : "หยุดทำงานแล้ว"
+      : "หยุดไม่สำเร็จ: " + (res.error || "ระบบไม่ตอบสนอง"),
+    !res.ok
+  );
+  setTimeout(() => {
+    btn.innerHTML = origHtml;
+    btn.disabled = false;
+    refresh();
+  }, 500);
 });
 
 
-document.getElementById("btn-restart-bridge").addEventListener("click", () => {
+document.getElementById("btn-restart-bridge").addEventListener("click", async () => {
   const state = document.getElementById("screen-state");
   state.innerHTML = `กำลังรีสตาร์ตเซิร์ฟเวอร์${DOTS}`;
-  chrome.runtime.sendMessage({ type: "restart_mcp" }, () => {
-    showToast("รีสตาร์ตเสร็จสิ้น");
-    setTimeout(refresh, 800);
-  });
+  // Restart success/failure is decided in bridge-state (a restart cannot work
+  // while the bridge is down).
+  const res = await BS.restart();
+  showToast(res.ok ? "รีสตาร์ตเสร็จสิ้น" : "รีสตาร์ตไม่สำเร็จ: " + (res.error || "ระบบไม่ตอบสนอง"), !res.ok);
+  if (res.derived) render(res.derived.raw);
+  setTimeout(refresh, 800);
 });
 
 document.getElementById("btn-refresh-state").addEventListener("click", () => {
@@ -423,6 +424,9 @@ document.getElementById("chk-autostart").addEventListener("change", (e) => {
     if (res && res.ok) {
       showToast(enable ? "เปิดการทำงานเมื่อเปิดเครื่องแล้ว" : "ปิดการทำงานอัตโนมัติแล้ว");
       refresh();
+    } else {
+      showToast("ตั้งค่าอัตโนมัติไม่สำเร็จ: " + ((res && res.error) || "ระบบไม่ตอบสนอง"), true);
+      e.target.checked = !enable;
     }
   });
 });

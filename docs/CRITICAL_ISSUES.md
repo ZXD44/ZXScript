@@ -113,7 +113,7 @@
 
 ## 4. การทดสอบและการป้องกันในอนาคต (Verification & Regression Safety)
 
-- สร้างชุดทดสอบการกดปุ่มแบบเสมือนจริง: [`zxscript-extension/tests/test-action-flow.js`](file:///C:/Users/ZirconX/Documents/New%20folder/zxscript-extension/tests/test-action-flow.js)
+- สร้างชุดทดสอบการกดปุ่มแบบเสมือนจริง: [`zxscript-extension/tests/test-action-flow.js`](../zxscript-extension/tests/test-action-flow.js)
 - สามารถรันตรวจสอบความถูกต้องของระบบได้ตลอดเวลาด้วยคำสั่ง:
   ```powershell
   node zxscript-extension/tests/test-parser.js
@@ -130,7 +130,7 @@
 > **หัวข้อปัญหา:** ปีกมังกรด้านขวาหลอยหลุดออกจากตัวแคปซูล Action Bar และปีกไม่กระพือตามแอนิเมชัน  
 > **วันที่บันทึก:** 31 ตุลาคม 2026  
 > **สถานะ:** แก้ไขเสร็จสมบูรณ์ 100% (ตรวจวัดพิกัดและทดสอบคีย์เฟรมด้วย Headless Chrome 60fps)  
-> **ไฟล์ที่เกี่ยวข้อง:** [`zxscript-extension/styles/overlay.css`](file:///c:/Users/ZirconX/Documents/New%20folder/zxscript-extension/styles/overlay.css)
+> **ไฟล์ที่เกี่ยวข้อง:** [`zxscript-extension/styles/overlay.css`](../zxscript-extension/styles/overlay.css)
 
 ### 5.1 อาการของปัญหา (Symptom)
 1. **ปีกขวาหลุดขอบ (+34px Detached Gap):** ปีกซ้ายแนบติดตัวแคปซูล Action Bar ปกติ แต่ปีกขวาลอยห่างออกจากขอบแคปซูลไปทางขวาประมาณ 34px ไม่สมมาตรกัน
@@ -174,7 +174,7 @@
    - `@keyframes zs-wing-flap-right`: กระพือขึ้น `scaleX(-1) translateY(-62%) rotate(-13deg)` และกระพือลง `scaleX(-1) translateY(-36%) rotate(9deg)`
    - จังหวะการบิน: สแตนด์บาย 2.0 วินาที, โหมดประมวลผล 1.0 วินาที (เร่งสปีดตอบสนอง), โหมดโฮเวอร์ 1.4 วินาที
 4. **ป้องกันการรั่วของ Element ซ่อน:**
-   เพิ่มกฎชัดเจนใน [`zxscript-extension/styles/overlay.css`](file:///c:/Users/ZirconX/Documents/New%20folder/zxscript-extension/styles/overlay.css):
+   เพิ่มกฎชัดเจนใน [`zxscript-extension/styles/overlay.css`](../zxscript-extension/styles/overlay.css):
    ```css
    #zs-bar [hidden],
    #zs-stop[hidden],

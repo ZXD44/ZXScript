@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from bridge.constants import PORT, STUDIO_MCP_PORT, PRIMARY_SERVER_ID, log, action_banner
+from bridge.constants import PORT, STUDIO_MCP_PORT, PRIMARY_SERVER_ID, LOGS_DIR, log, action_banner
 
 try:
     import bridge.launch_studio_mcp as _studio_scan
@@ -28,6 +28,82 @@ NO_PLACE_MARKERS = (
     "has disconnected",
     "no active studio",
 )
+
+# Every process that belongs to a Studio session. The bridge (WS "kill_all") and
+# the native host (popup / action-bar stop) must kill exactly the same set, so
+# both the list and the killing live here only.
+STUDIO_PROCESS_PATTERNS = (
+    "RobloxStudio*",
+    "StudioMCP*",
+    "Bloxstrap*",
+    "RobloxCrashHandler*",
+)
+
+# ── Short-lived probe cache ────────────────────────────────────────────────
+# The process probes below spawn tasklist / PowerShell / netstat. The 4s watcher
+# loop, every status broadcast (one per tool call) and each "is Studio open?"
+# branch re-ran them, which is a lot of process churn for an answer that cannot
+# change meaningfully inside a couple of seconds.
+PROBE_CACHE_TTL_S = 2.0
+_probe_cache = {}
+
+
+def _cached(key, producer, ttl=PROBE_CACHE_TTL_S):
+    now = time.time()
+    hit = _probe_cache.get(key)
+    if hit is not None and now - hit[0] < ttl:
+        return hit[1]
+    value = producer()
+    _probe_cache[key] = (now, value)
+    return value
+
+
+def clear_probe_cache():
+    """Drop cached process probes (call after processes were started or killed)."""
+    _probe_cache.clear()
+
+
+def kill_studio_processes() -> list:
+    """Force-terminate Roblox Studio, its MCP helper and the launcher.
+
+    Returns the patterns that matched a live process. Two copies of this used to
+    exist (bridge/bridge_server.py and bridge/native_host.py) and had already
+    drifted apart: the bridge copy lost the quotes around the PowerShell
+    wildcards. Callers run this off the event loop via asyncio.to_thread.
+    """
+    clear_probe_cache()
+    killed = []
+    for pat in STUDIO_PROCESS_PATTERNS:
+        try:
+            res = subprocess.run(
+                ["taskkill", "/F", "/T", "/IM", pat],
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode == 0:
+                killed.append(pat)
+        except Exception:
+            pass
+
+    # Fallback for processes that slip out of the /IM wildcard (Bloxstrap
+    # respawns children while the tree is being torn down).
+    ps_cmd = (
+        'powershell -NoProfile -Command "'
+        "Get-Process | Where-Object { "
+        "$_.ProcessName -like '*Roblox*' -or "
+        "$_.ProcessName -like '*Bloxstrap*' -or "
+        "$_.ProcessName -like '*StudioMCP*' "
+        '} | Stop-Process -Force -ErrorAction SilentlyContinue"'
+    )
+    try:
+        subprocess.run(ps_cmd, shell=True, capture_output=True)
+    except Exception:
+        pass
+
+    # The machine just changed: let the next caller re-probe instead of reading
+    # "Studio is still running" from the cache for another 2s.
+    clear_probe_cache()
+    return killed
 
 
 def port_owner(port: int):
@@ -83,8 +159,114 @@ def port_owner(port: int):
     return (pid, name, path)
 
 
+# ── Studio launch ownership ────────────────────────────────────────────────
+# "Stop closes Studio" is only safe when the Studio that is running now is the
+# one this install started. A launch marker alone cannot tell that apart: launch
+# Studio, close it by hand, reopen it from the desktop, press stop - the marker
+# is still there and the old code killed the user's own Studio along with the
+# unsaved place in it. The process start time is what separates the two cases.
+STUDIO_LAUNCH_EARLY_S = 30    # clock skew / marker written just after spawn
+STUDIO_LAUNCH_LATE_S = 180    # Bloxstrap hand-off and the splash screen
+STUDIO_MARKER_MAX_AGE_S = 12 * 3600  # older than this, treat the marker as stale
+
+# ONE marker path for every launcher (native host AND bridge.py): a Studio that
+# start.bat opened is as much "ours" as one the popup opened, and two path
+# constants is how the two launchers would drift apart again.
+STUDIO_LAUNCH_MARKER = os.path.join(LOGS_DIR, "studio_launched.marker")
+
+
+def mark_studio_launched(when=None) -> None:
+    """Record that this install is the one opening Studio right now."""
+    try:
+        os.makedirs(LOGS_DIR, exist_ok=True)
+        with open(STUDIO_LAUNCH_MARKER, "w", encoding="utf-8") as f:
+            f.write(str(int(time.time() if when is None else when)))
+    except Exception:
+        pass
+
+
+def read_studio_launch_marker() -> float:
+    """Epoch seconds of the last launch by this install, or 0.0 when absent."""
+    try:
+        with open(STUDIO_LAUNCH_MARKER, encoding="utf-8") as f:
+            return float((f.read() or "0").strip() or 0) or 0.0
+    except Exception:
+        return 0.0
+
+
+def clear_studio_launch_marker() -> None:
+    try:
+        os.remove(STUDIO_LAUNCH_MARKER)
+    except Exception:
+        pass
+
+
+def should_close_studio(launched_at, studio_started, now=None) -> bool:
+    """True only if the running Studio started within our launch window.
+
+    launched_at      epoch seconds written when this install launched Studio
+    studio_started   epoch start time of the Studio running now (None = closed)
+    now              injectable clock, for tests
+    """
+    if not launched_at:
+        return False
+    now = time.time() if now is None else now
+    if now - launched_at > STUDIO_MARKER_MAX_AGE_S:
+        return False
+    if studio_started is None:
+        return False
+    return STUDIO_LAUNCH_EARLY_S >= launched_at - studio_started >= -STUDIO_LAUNCH_LATE_S
+
+
+def studio_process_start_epoch():
+    """Epoch start time of the running Roblox Studio, or None (Win32 only).
+
+    Cached for PROBE_CACHE_TTL_S: the ownership check and the status poll ask for
+    it far more often than a process can start.
+    """
+    return _cached("studio_start_epoch", _probe_studio_process_start_epoch)
+
+
+def _probe_studio_process_start_epoch():
+    if sys.platform != "win32":
+        return None
+    ps = (
+        'powershell -NoProfile -Command "'
+        "Get-Process -ErrorAction SilentlyContinue | "
+        "Where-Object { $_.ProcessName -like 'RobloxStudio*' } | "
+        "ForEach-Object { [int64]($_.StartTime.ToUniversalTime() - "
+        "(Get-Date '1970-01-01Z').ToUniversalTime()).TotalSeconds }"
+        '"'
+    )
+    try:
+        out = subprocess.run(
+            ps,
+            shell=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=8,
+        ).stdout
+    except Exception:
+        return None
+    stamps = []
+    for line in (out or "").splitlines():
+        line = line.strip()
+        if line.isdigit():
+            stamps.append(int(line))
+    return max(stamps) if stamps else None
+
+
 def roblox_studio_app_running() -> bool:
-    """True if RobloxStudioBeta.exe or RobloxStudio.exe exists in tasklist."""
+    """True if RobloxStudioBeta.exe or RobloxStudio.exe exists in tasklist.
+
+    True / False / None (unknown, non-Windows). Cached - see _cached above.
+    """
+    return _cached("studio_app", _probe_roblox_studio_app_running)
+
+
+def _probe_roblox_studio_app_running():
     if sys.platform != "win32":
         return None
     for exe in ("RobloxStudioBeta.exe", "RobloxStudio.exe"):

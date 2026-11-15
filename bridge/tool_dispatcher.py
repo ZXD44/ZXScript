@@ -113,8 +113,20 @@ def slice_script_output(text: str, args: dict) -> str:
     return header + "\n" + "\n".join(sliced)
 
 
-def get_active_place_name(mgr) -> str:
-    """Sanitized name of current place loaded in Roblox Studio."""
+# The place name is only used to label folders/backups, yet safe_call() used to
+# pay an extra MCP round-trip for it on EVERY tool call (including reads).
+_PLACE_NAME_CACHE = {"name": "", "at": 0.0}
+PLACE_NAME_TTL_S = 10.0
+
+
+def get_active_place_name(mgr, fresh: bool = False) -> str:
+    """Sanitized name of current place loaded in Roblox Studio (10s cache)."""
+    now = time.time()
+    cached = _PLACE_NAME_CACHE
+    if not fresh and cached["name"] and now - cached["at"] < PLACE_NAME_TTL_S:
+        return cached["name"]
+
+    name = "Default_Place"
     try:
         text = probe_tool_text(mgr, STUDIO_PROBE_TOOL)
         if text:
@@ -122,10 +134,13 @@ def get_active_place_name(mgr) -> str:
             if studios and studios[0].get("name"):
                 raw_name = str(studios[0]["name"]).strip()
                 clean = re.sub(r'[\\/*?:"<>|]', "_", raw_name)
-                return clean or "Current_Place"
+                name = clean or "Current_Place"
     except Exception:
         pass
-    return "Default_Place"
+
+    cached["name"] = name
+    cached["at"] = now
+    return name
 
 
 def force_sync_memory_from_studio(mgr) -> tuple:

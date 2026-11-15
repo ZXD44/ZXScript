@@ -26,6 +26,7 @@ from bridge.constants import (
     C,
     BRIDGE_VERSION,
     LOG_PATH,
+    LOGS_DIR,
     PRIMARY_SERVER_ID,
     _Spinner,
     log,
@@ -45,8 +46,9 @@ from bridge.studio_watcher import (
     print_squatter_hint,
     print_reregister_hint,
     port_owner,
+    mark_studio_launched,
 )
-from bridge.bridge_server import handler, server_watch, broadcast_status
+from bridge.bridge_server import handler, server_watch, broadcast_status, new_auth_token
 
 mgr = MCPManager()
 
@@ -102,6 +104,9 @@ async def main():
                 from bridge.launch_studio_mcp import launch_studio
                 if await asyncio.to_thread(launch_studio):
                     log("Roblox Studio is not running - auto-launched Roblox Studio.", "cy")
+                    # Drop the same marker the native host drops, so "stop" can
+                    # close the Studio THIS bridge opened (docs/RULES.md 1.4).
+                    await asyncio.to_thread(mark_studio_launched)
             except Exception as e:
                 log(f"Could not auto-launch Roblox Studio: {e}", "yl")
 
@@ -182,6 +187,11 @@ async def main():
         for interval in (2, 2, 4, 6, 6):
             await asyncio.sleep(interval)
             await broadcast_status(mgr)
+
+    # Every start gets a fresh token; the extension fetches it from the native
+    # host before dialing. Without it, any local web page could open
+    # ws://127.0.0.1:17613 and drive Roblox Studio.
+    new_auth_token(os.path.join(LOGS_DIR, "bridge.token"))
 
     if await asyncio.to_thread(reclaim_bridge_port):
         await asyncio.sleep(0.6)

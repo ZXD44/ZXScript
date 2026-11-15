@@ -11,7 +11,7 @@
   const ui = (() => {
     let root, bar, dot, brandEl, stateEl, actionBtn, stopBtn, switchBtn, supportBtn, discordEl, menuEl, unstableEl;
     let badgeBtn, triggerBox;
-    let bridgeOk = false, studioDown = false, placeDown = false, appDown = false, addonOk = false, studioProcUp = false;
+    let bridgeOk = false, studioProcUp = false;
     let wasConnected = false;
     let barRaf = null;
     let lastBarSig = "";
@@ -448,24 +448,17 @@
         disabled = false;
         kind = "start";
         const hasBridge = !!(A.bridge && A.bridge.connected);
-        const toolsCount = (A.toolList && A.toolList.length) || (A.bridge && A.bridge.tools) || 0;
-        const studioReady = hasBridge && (A.bridge.studio === true || toolsCount > 0);
+        const dv = window.ZS.bridgeState.derive(A.bridge);
+        const toolsCount = (A.toolList && A.toolList.length) || dv.tools || 0;
+        const studioReady = hasBridge && dv.ready;
 
-        if (!hasBridge) {
+        if (!studioReady) {
+          // stopped / offline / waiting for Studio or place: the module owns
+          // the wording for all four cases.
           toneClass = "warn";
           warn = true;
-          msg = `<b>ยังไม่ได้เชื่อมต่อ</b> · คลิกเพื่อเปิดระบบ`;
-          label = "เชื่อมต่อ Studio";
-        } else if (!studioReady) {
-          toneClass = "warn";
-          warn = true;
-          if (studioProcUp) {
-            msg = `<b>ระบบพร้อม</b> · รอเปิดแมพใน Studio`;
-            label = "รอเปิดแมพ Studio";
-          } else {
-            msg = `<b>ระบบพร้อม</b> · รอเปิดโปรแกรม Studio`;
-            label = "รอเปิด Studio";
-          }
+          msg = dv.bar;
+          label = dv.label;
         } else {
           toneClass = "standby";
           warn = false;
@@ -490,9 +483,15 @@
         }
       }
 
-      const busy = !stopBtn.hidden;
+      // The stop button and the status text are part of the visual state. They
+      // used to live outside this signature, so renderBar bailed out early and
+      // #zs-state-txt kept showing an old message ("ดีเล"). Deriving visibility
+      // from A.* (not from the DOM) also stops the 200ms showStop() poll from
+      // flipping the signature and re-rendering at 5Hz.
+      const showStopBtn = Boolean(A.started || A.running || A.starting || A.stopping || A.toolRunning);
+      const busy = showStopBtn;
       const showExtras = true;
-      const sig = [toneClass, indicator, msg, label, kind, disabled, warn, busy, showExtras].join("|");
+      const sig = [toneClass, indicator, msg, label, kind, disabled, warn, busy, _hudStatusText, showExtras].join("|");
       if (sig === lastBarSig) return;
       lastBarSig = sig;
 
@@ -524,7 +523,15 @@
       if (isBusyOrRunning || A.started) {
         actionBtn.style.display = "none";
         stopBtn.hidden = false;
-        if (!stopBtn.dataset.state) {
+        // A finished stop must always restore the button; the old reset lived in
+        // showStop() which ran before renderBar and lost that race.
+        if (stopBtn.dataset.state === "stopping") {
+          if (!A.stopping) {
+            delete stopBtn.dataset.state;
+            stopBtn.textContent = "หยุดทำงาน";
+            stopBtn.disabled = false;
+          }
+        } else {
           stopBtn.textContent = "หยุดทำงาน";
           stopBtn.disabled = false;
         }
@@ -541,7 +548,6 @@
       if (discordEl) discordEl.style.display = "none";
     }
 
-    let _startingPct = 0;
     let _startingStep = "";
 
     function setStarted(v) {
@@ -551,13 +557,11 @@
 
     function setStarting(on, pct = 0, step = "") {
       A.starting = !!on;
-      _startingPct = Math.max(0, Math.min(100, pct || 0));
       _startingStep = step || "";
       renderBar();
     }
 
     function setStartingProgress(pct, step) {
-      _startingPct = Math.max(0, Math.min(100, pct || 0));
       if (step) _startingStep = step;
       renderBar();
     }
@@ -565,28 +569,17 @@
     function setStatus(s) {
       A.bridge = s;
       if (!dot) return;
-      const servers = s.servers || [];
-      const totalTools = s.tools || 0;
-      const studioReady = s.connected && (s.studio === true || totalTools > 0);
-      const procUp = s.studioProc === true;
+      // One derived view - see core/bridge-state.js.
+      const BS = window.ZS.bridgeState;
+      const d = BS.derive(s);
+      const totalTools = d.tools;
+      const studioReady = d.ready;
+      const procUp = d.studioProc;
 
-      dot.className = s.connected ? (studioReady ? "on" : "warn") : "off";
-
-      let txt;
-      if (!s.connected) {
-        txt = "คุณต้องเปิด start.bat ก่อนสิ · คลิกเพื่อเปิดระบบ (127.0.0.1:17613)";
-      } else if (!studioReady) {
-        txt = procUp ? "Bridge ออนไลน์แล้ว · รอเปิดแมพใน Roblox Studio" : "Bridge ออนไลน์แล้ว · ยังไม่ได้เปิดโปรแกรม Roblox Studio";
-      } else {
-        txt = `เชื่อมต่อ Studio สำเร็จ · พร้อมใช้งาน ${totalTools} คำสั่ง`;
-      }
-      dot.title = txt;
+      dot.className = d.dot;
+      dot.title = d.ready ? `เชื่อมต่อ Studio สำเร็จ · พร้อมใช้งาน ${totalTools} คำสั่ง` : `${d.title} · ${d.sub}`;
       bridgeOk = studioReady;
-      studioDown = !studioReady;
-      placeDown = s.connected && !s.studio;
-      appDown = s.connected && !procUp;
       studioProcUp = procUp;
-      addonOk = !!s.connected && servers.some((x) => x.id !== "roblox" && x.alive && (x.tools || 0) > 0);
 
       if (wasConnected && !s.connected && window.ZS.bridgeAlert) window.ZS.bridgeAlert(true);
       if (s.connected && window.ZS.bridgeAlert) {
@@ -605,17 +598,16 @@
       }
     }
 
+    // main.js polls this every 200ms. It must only record the request and let
+    // renderBar own visibility - mutating stopBtn.hidden here fought renderBar
+    // and made #zs-stop flicker (hidden -> shown) five times a second.
+    let stopWanted = false;
     function showStop(v) {
       if (!stopBtn) return;
-      const allow = Boolean(v || A.stopping || A.running || A.starting);
-      const was = stopBtn.hidden;
-      stopBtn.hidden = !allow;
-      if (allow && !A.stopping && stopBtn.dataset.state === "stopping") {
-        stopBtn.disabled = false;
-        stopBtn.textContent = "หยุด";
-        delete stopBtn.dataset.state;
-      }
-      if (was !== stopBtn.hidden) renderBar();
+      const want = Boolean(v || A.stopping || A.running || A.starting);
+      if (want === stopWanted) return;
+      stopWanted = want;
+      renderBar();
     }
 
     function markStopping() {

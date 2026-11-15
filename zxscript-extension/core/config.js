@@ -59,9 +59,12 @@ if (typeof window !== "undefined" && !window.__ZS_ERR_GUARD__) {
         </div>
       `;
 
-      el.querySelector("#zs-err-close").addEventListener("click", () => el.remove());
+      // Same guard as ui-menu's setup card: a renamed id must not throw in the
+      // middle of rendering the error card.
+      const errClose = el.querySelector("#zs-err-close");
+      if (errClose) errClose.addEventListener("click", () => el.remove());
       const copyBtn = el.querySelector("#zs-err-copy");
-      copyBtn.addEventListener("click", () => {
+      if (copyBtn) copyBtn.addEventListener("click", () => {
         navigator.clipboard.writeText(reportPayload).then(() => {
           copyBtn.textContent = "คัดลอกสำเร็จ";
           copyBtn.style.background = "rgba(0, 176, 111, 0.3)";

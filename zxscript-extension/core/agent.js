@@ -154,11 +154,19 @@
       A.toolSettle = null;
     }
 
-    // 4. Forcefully terminate Roblox Studio, Bloxstrap, and StudioMCP
+    // 4. Close ONLY the Studio this install opened (docs/RULES.md 1.4). A plain
+    // stop used to send kill_all, which force-terminated every Roblox Studio on
+    // the machine - including one the user opened with unsaved work in it.
     const killBridge = !!opts.killBridge;
     try {
       const bgFn = (window.ZS && window.ZS.bg) || ((m) => new Promise((r) => chrome.runtime.sendMessage(m, r)));
-      bgFn({ type: "kill_all", kill_bridge: killBridge });
+      const msg = opts.killAll
+        ? { type: "kill_all", kill_bridge: killBridge }
+        : killBridge
+        ? { type: "native_stop" }
+        : { type: "studio_close_owned" };
+      const pendingCall = bgFn(msg);
+      if (pendingCall && typeof pendingCall.catch === "function") pendingCall.catch(() => {});
     } catch {}
 
     // 5. Clean up UI immediately
@@ -169,7 +177,8 @@
     if (ui.setHudStatus) ui.setHudStatus("หยุดทำงานแล้ว");
     if (ui.showStop) ui.showStop(false);
 
-    ui.toast("หยุดทำงาน และปิดโปรแกรม Roblox Studio เรียบร้อยแล้ว");
+    // Never claim Studio was closed: it stays open when the user opened it.
+    ui.toast("หยุดทำงานแล้ว");
   }
 
   function systemPrompt() {

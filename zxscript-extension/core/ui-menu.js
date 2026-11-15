@@ -156,20 +156,12 @@
     }
 
     const mergedServers = mergedMcpServers();
-    const robloxAlive = A.bridge && A.bridge.connected && (A.bridge.studio === true || (A.bridge.tools > 0));
-    const robloxHealth = !A.bridge || !A.bridge.connected ? "off" : robloxAlive ? "on" : "warn";
-    const robloxTitle = !A.bridge || !A.bridge.connected
-      ? "ยังไม่ได้เปิดระบบเชื่อมต่อ"
-      : robloxAlive
-      ? `เชื่อมต่อ Studio แล้ว (${A.bridge.tools || 0} คำสั่ง)`
-      : (A.bridge && A.bridge.studioProc)
-      ? "ตรวจพบโปรแกรม แต่ยังไม่ได้เปิดแมพ"
-      : "รอเปิดโปรแกรม Roblox Studio";
-    const robloxSub = !A.bridge || !A.bridge.connected
-      ? "ระบบเชื่อมต่อออฟไลน์ (พอร์ต 17613)"
-      : robloxAlive
-      ? `พร้อมใช้งาน · ${A.bridge.tools || 0} คำสั่ง`
-      : "รอเปิด Place ใน Roblox Studio";
+    // Same derived view as the action bar and the popup.
+    const dv = window.ZS.bridgeState.derive(A.bridge);
+    const robloxAlive = dv.ready;
+    const robloxHealth = dv.dot === "on" ? "on" : dv.online ? "warn" : "off";
+    const robloxTitle = dv.ready ? `เชื่อมต่อ Studio แล้ว (${dv.tools} คำสั่ง)` : dv.title;
+    const robloxSub = dv.ready ? `พร้อมใช้งาน · ${dv.tools} คำสั่ง` : dv.sub;
 
     let mcpList = `<div class="zs-mcp-item zs-mcp-item-primary"><span class="zs-mcp-health zs-mcp-health-${robloxHealth}"></span><div class="zs-mcp-info"><span class="zs-mcp-name">Roblox Studio</span><span class="zs-mcp-url">${esc(robloxSub)}</span></div></div>`;
     mergedServers.forEach((s) => {
@@ -404,30 +396,38 @@
     `;
     document.documentElement.appendChild(setupCard);
 
-    setupCard.querySelector("#zs-setup-copy").addEventListener("click", () => {
-      try {
-        navigator.clipboard.writeText(GITHUB_URL);
-      } catch {
-        const inp = setupCard.querySelector("#zs-setup-link");
-        inp.select();
+    // Both nodes come from the markup above, but a renamed id used to throw
+    // right here - and this runs from renderBar -> refreshSetup -> showSetup,
+    // so one missing button took the whole action bar down with it.
+    const copyBtn = setupCard.querySelector("#zs-setup-copy");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", () => {
         try {
-          document.execCommand("copy");
-        } catch {}
-      }
-      const btn = setupCard.querySelector("#zs-setup-copy");
-      btn.textContent = "คัดลอกสำเร็จ";
-      setTimeout(() => {
-        btn.textContent = "คัดลอก";
-      }, 1600);
-    });
+          navigator.clipboard.writeText(GITHUB_URL);
+        } catch {
+          const inp = setupCard.querySelector("#zs-setup-link");
+          if (inp && inp.select) inp.select();
+          try {
+            document.execCommand("copy");
+          } catch {}
+        }
+        copyBtn.textContent = "คัดลอกสำเร็จ";
+        setTimeout(() => {
+          copyBtn.textContent = "คัดลอก";
+        }, 1600);
+      });
+    }
 
-    setupCard.querySelector("#zs-setup-dismiss").addEventListener("click", () => {
-      setupSeen = true;
-      try {
-        chrome.storage.local.set({ zsSetupSeen: true });
-      } catch {}
-      hideSetup();
-    });
+    const dismissBtn = setupCard.querySelector("#zs-setup-dismiss");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        setupSeen = true;
+        try {
+          chrome.storage.local.set({ zsSetupSeen: true });
+        } catch {}
+        hideSetup();
+      });
+    }
   }
 
   function showSetup() {

@@ -10,7 +10,7 @@ import os
 import re
 import time
 import hashlib
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(HERE)
@@ -116,6 +116,13 @@ def save_script_snapshot(
     now_human = time.strftime("%Y-%m-%d %H:%M:%S")
     backup_file = f"{safe_name}_{now}.luau"
     backup_path = os.path.join(dirs["backups"], backup_file)
+    # The timestamp is second-resolution: two edits of the same script in one
+    # second used to overwrite the first snapshot silently.
+    n = 1
+    while os.path.exists(backup_path):
+        backup_file = f"{safe_name}_{now}_{n}.luau"
+        backup_path = os.path.join(dirs["backups"], backup_file)
+        n += 1
 
     header = (
         f"--[==[\n"

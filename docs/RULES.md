@@ -22,6 +22,19 @@
 - ทุกคำสั่งปรับแต่งเกมผ่าน Luau ต้องถูกห่อหุ้มด้วย `ChangeHistoryService:SetWaypoint()`
 - หากโค้ดทำงานผิดพลาด ต้องสามารถย้อนกลับสถานะ (Undo) ใน Roblox Studio ได้ทันทีผ่านปุ่ม `Ctrl + Z`
 
+### 1.4 การเปิด/ปิด Roblox Studio
+- `start` ต้องเปิด Studio ให้อัตโนมัติหากยังไม่เปิด และจด marker ว่าเป็นผู้เปิด
+- `stop` ปิด Studio เฉพาะเมื่อมี marker (Studio ที่ระบบเปิดเอง) — **ห้ามปิด Studio ที่ผู้ใช้เปิดเอง** และ `restart` ต้องไม่ปิด Studio
+- ห้ามเชื่อ marker เดี่ยว ๆ: ต้องเทียบเวลาที่จดไว้กับเวลาเริ่มของโปรเซส Studio ที่รันอยู่ (`should_close_studio`) ถ้าอยู่นอกหน้าต่างการเปิดของเรา ให้ถือว่าเป็น Studio ที่ผู้ใช้เปิดเอง แล้วปล่อยไว้
+- ตัวปิดโปรเซส Studio มีชุดเดียวที่ `bridge/studio_watcher.py:kill_studio_processes()` ห้ามเขียนสำเนาใหม่
+- เส้นทางหยุดปกติ (`stopLoop`, ปุ่มหยุดใน action bar, ปุ่มหยุดใน popup, `bridge-state.stop()`) ต้องใช้ `studio_close_owned` / `native_stop` เท่านั้น — `kill_all` สงวนไว้ให้ปุ่ม "บังคับปิด Studio ทั้งหมด" ที่ผู้ใช้สั่งเองชัดเจน
+- marker การเปิด Studio มีตัวเดียวที่ `bridge/studio_watcher.py` (`mark_studio_launched` / `read_studio_launch_marker` / `clear_studio_launch_marker`) — ทั้ง `native_host.py` และ `bridge.py` ต้องเรียกตัวเดียวกันเมื่อเป็นคนเปิด Studio ห้ามประกาศ path marker ซ้ำ
+- bridge รับ WebSocket เฉพาะ handshake ที่มี token ของรอบนั้น (`bridge_server.is_authorized`) และ extension ต้องขอ token ผ่าน native host ก่อน dial — ห้ามปิดการตรวจสอบนี้เด็ดขาด (กันเว็บページอื่นสั่งงาน Studio)
+
+### 1.5 สัญญาระหว่าง Provider กับ Core
+- ทุก provider (`providers/*.js`) ต้องส่งออกเมธอดที่ `core/` เรียกในทุกเทิร์น (id, displayName, init, typeAndSend, isGenerating, getEditor, setInputLock, conversationKey, itemText, isAssistantItem, allItems, lastAssistant, assistantCount, streamLen, classifyText)
+- ก่อนส่งงาน ต้องรัน `node zxscript-extension/tests/test-provider-contract.js` ผ่านเสมอ
+
 ---
 
 ## 2. กฎการจัดระเบียบโครงสร้างโค้ด (Clean Architecture & Modular Design)

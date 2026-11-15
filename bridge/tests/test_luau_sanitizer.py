@@ -94,6 +94,29 @@ def test_fatal_unbalanced_blocks():
     print("PASS: Fatal error on severe block unbalance")
 
 
+def test_elseif_chain_is_left_intact():
+    # Regression: `elseif ... then` was counted as a new block opener, so every
+    # valid if/elseif chain looked one `end` short and the auto-repair appended a
+    # stray `end` - corrupting code the model had written correctly.
+    raw = """
+    local score = 80
+    if score > 90 then
+        print("A")
+    elseif score > 70 then
+        print("B")
+    elseif score > 50 then
+        print("C")
+    else
+        print("D")
+    end
+    """
+    clean, changes, err = sanitize_and_validate_luau(raw)
+    assert err is None, f"Valid elseif chain must not be fatal: {err}"
+    assert not any("Auto-repaired" in c for c in changes), f"Unexpected repair: {changes}"
+    assert clean.strip().endswith("end") and clean.count("end") == 1, clean
+    print("PASS: elseif chains are not over-repaired")
+
+
 def main():
     print("=== Running Luau Sanitizer Tests ===")
     test_string_preservation()
@@ -102,7 +125,8 @@ def main():
     test_deprecated_globals()
     test_auto_repair_single_missing_end()
     test_fatal_unbalanced_blocks()
-    print("ALL 6 TESTS PASSED 100%!")
+    test_elseif_chain_is_left_intact()
+    print("ALL 7 TESTS PASSED 100%!")
 
 
 if __name__ == "__main__":

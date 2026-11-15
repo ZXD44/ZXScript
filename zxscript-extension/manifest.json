@@ -56,6 +56,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/deepseek.js",
         "core/icons.js",
@@ -96,6 +97,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/chatgpt.js",
         "core/icons.js",
@@ -124,6 +126,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/gemini.js",
         "core/icons.js",
@@ -153,6 +156,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/kimi.js",
         "core/icons.js",
@@ -181,6 +185,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/glm.js",
         "core/icons.js",
@@ -209,6 +214,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/arena.js",
         "core/icons.js",
@@ -238,6 +244,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/meta.js",
         "core/icons.js",
@@ -276,6 +283,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/qwen.js",
         "core/icons.js",
@@ -304,6 +312,7 @@
       "js": [
         "core/config.js",
         "core/constants.js",
+        "core/bridge-state.js",
         "core/parser.js",
         "providers/claude.js",
         "core/icons.js",

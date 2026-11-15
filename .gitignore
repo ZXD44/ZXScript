@@ -28,6 +28,12 @@ __pycache__/
 build/
 *.spec
 
-# User Place Backups
+# User place projects (local backups, synced memory)
+# NOTE: keep this pattern CRLF-free - a stray \r made it match nothing.
 projects/*_(placeId_*
 
+# Generated workspace data the bridge writes at runtime
+projects/*/backups/
+projects/*/scripts/
+projects/*/sessions.log
+projects/*/backups.log

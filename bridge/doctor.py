@@ -67,31 +67,23 @@ def is_port_open(port: int, host: str = "127.0.0.1") -> bool:
 
 
 def get_port_listener_info(port: int) -> Optional[str]:
-    """Finds listening process ID and name on Windows."""
+    """Process listening on a port, via the bridge's single port_owner helper.
+
+    This used to carry its own `netstat | findstr` parser (one of three copies),
+    so a fix in one place would not reach the doctor.
+    """
     if sys.platform != "win32":
         return None
     try:
-        out = subprocess.check_output(f"netstat -ano -p TCP", shell=True, text=True, stderr=subprocess.DEVNULL)
-        needle = f":{port} "
-        pid = None
-        for line in out.splitlines():
-            if "LISTENING" in line and needle in line:
-                parts = line.strip().split()
-                if parts and parts[-1].isdigit():
-                    pid = parts[-1]
-                    break
-        if pid:
-            try:
-                pname = subprocess.check_output(
-                    f'powershell -NoProfile -Command "(Get-Process -Id {pid} -ErrorAction SilentlyContinue).Name"',
-                    shell=True, text=True
-                ).strip()
-                return f"{pname} (PID {pid})"
-            except Exception:
-                return f"PID {pid}"
+        from bridge.studio_watcher import port_owner
+
+        owner = port_owner(port)
     except Exception:
-        pass
-    return None
+        return None
+    if not owner:
+        return None
+    pid, name, _path = owner
+    return f"{name} (PID {pid})" if name and name != "?" else f"PID {pid}"
 
 
 class HealthChecker:
@@ -236,11 +228,14 @@ class HealthChecker:
         logs_dir = os.path.join(ROOT_DIR, "logs")
         projects_dir = os.path.join(ROOT_DIR, "projects")
         try:
-            os.makedirs(logs_dir, exist_ok=True)
-            test_log = os.path.join(logs_dir, ".test_write")
-            with open(test_log, "w") as f:
-                f.write("ok")
-            os.remove(test_log)
+            # The backup engine writes snapshots under projects/, so probing only
+            # logs/ reported "both are writable" for a directory it never touched.
+            for target_dir in (logs_dir, projects_dir):
+                os.makedirs(target_dir, exist_ok=True)
+                test_file = os.path.join(target_dir, ".test_write")
+                with open(test_file, "w") as f:
+                    f.write("ok")
+                os.remove(test_file)
             self.record(cat, "Directory Permissions", "PASS", "logs/ and projects/ are writable")
         except Exception as e:
             self.record(cat, "Directory Permissions", "FAIL", f"Filesystem write error: {e}")

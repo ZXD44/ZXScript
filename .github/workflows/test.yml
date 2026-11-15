@@ -39,8 +39,18 @@ jobs:
       - name: Python compile check
         run: |
           python -m py_compile bridge/bridge.py
+          python -m py_compile bridge/bridge_server.py
+          python -m py_compile bridge/config_manager.py
+          python -m py_compile bridge/constants.py
           python -m py_compile bridge/launch_studio_mcp.py
+          python -m py_compile bridge/mcp_server.py
+          python -m py_compile bridge/native_host.py
           python -m py_compile bridge/register.py
+          python -m py_compile bridge/studio_watcher.py
+          python -m py_compile bridge/tool_dispatcher.py
+          python -m py_compile bridge/luau_sanitizer.py
+          python -m py_compile bridge/script_backup.py
+          python -m py_compile bridge/doctor.py
           python -m py_compile scripts/generate_assets.py
           python -m py_compile scripts/build_exe.py
 
@@ -48,10 +58,16 @@ jobs:
       - name: JavaScript syntax check
         run: |
           node --check zxscript-extension/background.js
-          node --check zxscript-extension/popup.js
+          node --check zxscript-extension/popup/popup.js
+          node --check zxscript-extension/core/bridge-state.js
           node --check zxscript-extension/core/config.js
           node --check zxscript-extension/core/main.js
           node --check zxscript-extension/core/parser.js
+          node --check zxscript-extension/core/ui-bar.js
+          node --check zxscript-extension/core/ui-menu.js
+          node --check zxscript-extension/core/ui-modals.js
+          node --check zxscript-extension/tests/test-lifecycle.js
+          node --check zxscript-extension/tests/test-manifest.js
           node --check zxscript-extension/providers/arena.js
           node --check zxscript-extension/providers/chatgpt.js
           node --check zxscript-extension/providers/chatgpt-cm.js
@@ -66,33 +82,75 @@ jobs:
 
       # ── Unit tests ──
       - name: Parser test suite
-        run: node zxscript-extension/test-parser.js
+        run: node zxscript-extension/tests/test-parser.js
 
       - name: ChatGPT provider tests
-        run: node zxscript-extension/test-chatgpt.js
+        run: node zxscript-extension/tests/test-chatgpt.js
 
       - name: Claude provider tests
-        run: node zxscript-extension/test-claude.js
+        run: node zxscript-extension/tests/test-claude.js
+
+      - name: Bridge on/off lifecycle tests
+        run: node zxscript-extension/tests/test-lifecycle.js
+
+      - name: Agent start/stop loop tests
+        run: node zxscript-extension/tests/test-agent-loop.js
+
+      # Guards manifest.json load order: every content script is evaluated in
+      # order and the action bar must still bootstrap (catches a new/removed
+      # file that the UI files now depend on).
+      - name: Action bar load-order tests
+        run: node zxscript-extension/tests/test-action-flow.js
+
+      # Each provider must keep exporting the members core/*.js calls on it;
+      # a provider drift otherwise only shows up mid-turn on that one site.
+      - name: Provider contract tests
+        run: node zxscript-extension/tests/test-provider-contract.js
 
       # ── Bridge unit tests ──
+      # Guards "stop closes Studio": a stale launch marker must not let stop
+      # kill a Studio the user reopened themselves.
+      - name: Studio ownership tests
+        run: python bridge/tests/test_studio_ownership.py
+
+      # Guards the Luau pre-check itself: an `elseif` chain must come back
+      # unchanged instead of collecting a stray auto-repaired `end`.
+      - name: Luau sanitizer tests
+        run: python bridge/tests/test_luau_sanitizer.py
+
+      # The backup engine is imported by the tool dispatcher on every start, so
+      # a missing typing import is a hard failure on 3.10/3.12.
+      - name: Script backup tests
+        run: python bridge/tests/test_script_backup.py
+
+      # A WebSocket has no CORS: without the per-run token any page the user
+      # visits could drive Studio through ws://127.0.0.1:17613.
+      - name: Bridge socket auth + launch marker tests
+        run: python bridge/tests/test_bridge_security.py
+
       - name: Bridge helper function tests
         run: |
           python -c "
-          from bridge.bridge import _modernize_and_wrap_luau, _prune_game_tree
+          from bridge.tool_dispatcher import modernize_and_wrap_luau, prune_game_tree
 
           # Test Luau modernizer
-          r = _modernize_and_wrap_luau({'code': 'wait(1)', 'datamodel_type': 'Edit'})
+          r = modernize_and_wrap_luau({'code': 'wait(1)', 'datamodel_type': 'Edit'})
           assert 'task.wait(1)' in r['code'], 'wait not modernized'
           assert 'ChangeHistoryService' in r['code'], 'CHS not injected'
 
           # Test tree pruner
           tree = ('Workspace\n  PartA\nCorePackages\n  Sub\nServerScriptService\n  S\n') * 30
-          pruned = _prune_game_tree(tree)
+          pruned = prune_game_tree(tree)
           assert 'CorePackages' not in pruned, 'CorePackages not pruned'
           assert 'ServerScriptService' in pruned, 'SSS mistakenly pruned'
 
           print('ALL BRIDGE TESTS PASSED')
           "
+
+      # Whole-manifest integrity: listed files exist, no orphan modules, every
+      # origin is permitted and watched by the service worker, versions agree.
+      - name: Manifest integrity tests
+        run: node zxscript-extension/tests/test-manifest.js
 
       # ── Manifest validation ──
       - name: Validate manifest.json
