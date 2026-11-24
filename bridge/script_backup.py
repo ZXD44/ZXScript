@@ -12,6 +12,8 @@ import time
 import hashlib
 from typing import Optional, List, Dict, Tuple
 
+from bridge.constants import sanitize_place_name
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(HERE)
 PROJECTS_DIR = os.path.join(ROOT_DIR, "projects")
@@ -33,7 +35,7 @@ def compute_hash(content: str) -> str:
 
 def get_project_dirs(place_name: str) -> Dict[str, str]:
     """Ensures and returns project, scripts, and backup directories for place_name."""
-    safe_place = sanitize_filename(place_name) or "Default_Place"
+    safe_place = sanitize_place_name(place_name)
     base_dir = os.path.join(PROJECTS_DIR, safe_place)
     scripts_dir = os.path.join(base_dir, "scripts")
     backups_dir = os.path.join(base_dir, "backups")

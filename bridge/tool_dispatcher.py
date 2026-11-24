@@ -9,7 +9,7 @@ import re
 import time
 import websockets
 
-from bridge.constants import HERE, log
+from bridge.constants import HERE, log, sanitize_place_name
 from bridge.studio_watcher import probe_studio, probe_tool_text, STUDIO_PROBE_TOOL
 from bridge.luau_sanitizer import sanitize_and_validate_luau
 from bridge.script_backup import process_tool_backup
@@ -133,8 +133,7 @@ def get_active_place_name(mgr, fresh: bool = False) -> str:
             studios = json.loads(text).get("studios") or []
             if studios and studios[0].get("name"):
                 raw_name = str(studios[0]["name"]).strip()
-                clean = re.sub(r'[\\/*?:"<>|]', "_", raw_name)
-                name = clean or "Current_Place"
+                name = sanitize_place_name(raw_name, default="Current_Place")
     except Exception:
         pass
 

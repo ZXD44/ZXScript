@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, ROOT)
 
+from bridge.constants import sanitize_place_name
 from bridge.script_backup import (
     save_script_snapshot,
     process_tool_backup,
@@ -97,6 +98,27 @@ def test_same_second_snapshots_do_not_overwrite():
     print("PASS: same-second snapshots never overwrite each other")
 
 
+def test_sanitize_place_name_thai_and_symbols():
+    raw = "เมืองแห่งความสุข (placeId: 999999999)"
+    expected = "เมืองแห่งความสุข_(placeId_999999999)"
+    first = sanitize_place_name(raw)
+    second = sanitize_place_name(first)
+    assert first == expected, f"Expected {expected!r}, got {first!r}"
+    assert second == expected, f"Sanitizer must be idempotent: {second!r}"
+    assert sanitize_place_name("   ///:::   ") == "Default_Place"
+    assert sanitize_place_name("", default="Current_Place") == "Current_Place"
+
+    dirs_raw = get_project_dirs(raw)
+    dirs_clean = get_project_dirs(first)
+    try:
+        assert dirs_raw["base"] == dirs_clean["base"], "Raw and sanitized place names must map to the same folder"
+        assert os.path.basename(dirs_raw["base"]) == expected
+    finally:
+        if os.path.isdir(dirs_raw["base"]):
+            shutil.rmtree(dirs_raw["base"], ignore_errors=True)
+    print("PASS: sanitize_place_name Thai, parens, colon & idempotency")
+
+
 def main():
     print("=== Running Script Backup Tests ===")
     try:
@@ -104,7 +126,8 @@ def main():
         test_multi_edit_backup()
         test_execute_luau_source_extraction()
         test_same_second_snapshots_do_not_overwrite()
-        print("ALL 4 SCRIPT BACKUP TESTS PASSED 100%!")
+        test_sanitize_place_name_thai_and_symbols()
+        print("ALL 5 SCRIPT BACKUP TESTS PASSED 100%!")
     finally:
         cleanup_test_dir()
 

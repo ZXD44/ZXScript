@@ -3,6 +3,7 @@
 bridge/constants.py - Configuration constants, ANSI styling, paths, and logger for ZXScript Bridge.
 """
 import os
+import re
 import sys
 import json
 import time
@@ -14,6 +15,14 @@ STUDIO_MCP_PORT = 13469
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(HERE)
+
+
+def sanitize_place_name(name: str, default: str = "Default_Place") -> str:
+    """Canonical folder-safe sanitizer for Roblox Studio place names (SSOT)."""
+    clean = re.sub(r'[\\/*?:"<>|]', "_", str(name or "").strip())
+    clean = re.sub(r"\s+", "_", clean)
+    clean = re.sub(r"_+", "_", clean).strip("_")
+    return clean or default
 
 
 def _load_version() -> str:
