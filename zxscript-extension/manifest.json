@@ -13,23 +13,54 @@
     "notifications"
   ],
   "host_permissions": [
-    "https://chat.deepseek.com/*",
-    "https://deepseek.com/*",
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
+    "https://claude.ai/*",
     "https://gemini.google.com/*",
+    "https://aistudio.google.com/*",
+    "https://chat.deepseek.com/*",
+    "https://deepseek.com/*",
+    "https://grok.com/*",
+    "https://x.com/i/grok*",
+    "https://copilot.microsoft.com/*",
+    "https://copilot.com/*",
+    "https://*.copilot.com/*",
+    "https://www.perplexity.ai/*",
+    "https://perplexity.ai/*",
+    "https://poe.com/*",
+    "https://chat.qwen.ai/*",
+    "https://chat.mistral.ai/*",
     "https://www.kimi.ai/*",
     "https://kimi.ai/*",
+    "https://kimi.com/*",
+    "https://kimi.moonshot.cn/*",
     "https://chat.z.ai/*",
     "https://z.ai/*",
     "https://www.z.ai/*",
-    "https://chat.qwen.ai/*",
-    "https://arena.ai/*",
+    "https://chatglm.cn/*",
     "https://www.meta.ai/*",
     "https://meta.ai/*",
-    "https://claude.ai/*",
+    "https://huggingface.co/chat*",
+    "https://openrouter.ai/*",
+    "https://you.com/*",
+    "https://lmarena.ai/*",
+    "https://chat.lmsys.org/*",
+    "https://arena.ai/*",
+    "https://manus.im/*",
+    "https://www.genspark.ai/*",
+    "https://genspark.ai/*",
+    "https://duck.ai/*",
+    "https://www.phind.com/*",
+    "https://phind.com/*",
+    "https://www.coze.com/*",
+    "https://coze.com/*",
+    "https://flowith.io/*",
+    "https://chat.minimax.io/*",
+    "https://minimax.io/*",
     "http://127.0.0.1/*",
-    "ws://127.0.0.1/*"
+    "ws://127.0.0.1/*",
+    "http://localhost/*",
+    "ws://localhost/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -48,36 +79,17 @@
       "128": "icons/icon-128.png"
     }
   },
-  "content_scripts": [
+  "web_accessible_resources": [
     {
+      "resources": [
+        "icons/*"
+      ],
       "matches": [
-        "https://chat.deepseek.com/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/deepseek.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
+        "https://*/*"
+      ]
+    }
+  ],
+  "content_scripts": [
     {
       "matches": [
         "https://chatgpt.com/*",
@@ -91,183 +103,6 @@
     },
     {
       "matches": [
-        "https://chatgpt.com/*",
-        "https://chat.openai.com/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/chatgpt.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://gemini.google.com/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/gemini.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.kimi.ai/*",
-        "https://kimi.ai/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/kimi.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://chat.z.ai/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/glm.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://arena.ai/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/arena.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://www.meta.ai/*",
-        "https://meta.ai/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/meta.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
         "https://chat.qwen.ai/*"
       ],
       "js": [
@@ -278,14 +113,60 @@
     },
     {
       "matches": [
-        "https://chat.qwen.ai/*"
+        "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://claude.ai/*",
+        "https://gemini.google.com/*",
+        "https://aistudio.google.com/*",
+        "https://chat.deepseek.com/*",
+        "https://deepseek.com/*",
+        "https://grok.com/*",
+        "https://x.com/i/grok*",
+        "https://copilot.microsoft.com/*",
+        "https://copilot.com/*",
+        "https://*.copilot.com/*",
+        "https://www.perplexity.ai/*",
+        "https://perplexity.ai/*",
+        "https://poe.com/*",
+        "https://chat.qwen.ai/*",
+        "https://chat.mistral.ai/*",
+        "https://www.kimi.ai/*",
+        "https://kimi.ai/*",
+        "https://kimi.com/*",
+        "https://kimi.moonshot.cn/*",
+        "https://chat.z.ai/*",
+        "https://z.ai/*",
+        "https://www.z.ai/*",
+        "https://chatglm.cn/*",
+        "https://www.meta.ai/*",
+        "https://meta.ai/*",
+        "https://huggingface.co/chat*",
+        "https://openrouter.ai/*",
+        "https://you.com/*",
+        "https://lmarena.ai/*",
+        "https://chat.lmsys.org/*",
+        "https://arena.ai/*",
+        "https://manus.im/*",
+        "https://www.genspark.ai/*",
+        "https://genspark.ai/*",
+        "https://duck.ai/*",
+        "https://www.phind.com/*",
+        "https://phind.com/*",
+        "https://www.coze.com/*",
+        "https://coze.com/*",
+        "https://flowith.io/*",
+        "https://chat.minimax.io/*",
+        "https://minimax.io/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
       ],
       "js": [
         "core/config.js",
         "core/constants.js",
         "core/bridge-state.js",
         "core/parser.js",
-        "providers/qwen.js",
+        "core/provider-registry.js",
+        "core/provider-adapter.js",
         "core/icons.js",
         "core/audio.js",
         "core/camouflage.js",
@@ -297,52 +178,7 @@
         "core/agent.js",
         "core/main.js"
       ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
       "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://claude.ai/*"
-      ],
-      "js": [
-        "core/config.js",
-        "core/constants.js",
-        "core/bridge-state.js",
-        "core/parser.js",
-        "providers/claude.js",
-        "core/icons.js",
-        "core/audio.js",
-        "core/camouflage.js",
-        "core/ui-modals.js",
-        "core/ui-menu.js",
-        "core/ui-bar.js",
-        "core/tools.js",
-        "core/response-watcher.js",
-        "core/agent.js",
-        "core/main.js"
-      ],
-      "css": [
-        "styles/overlay.css",
-        "styles/chips.css",
-        "styles/menu.css",
-        "styles/modals.css"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "icons/*"
-      ],
-      "matches": [
-        "https://*/*"
-      ]
     }
   ]
 }
